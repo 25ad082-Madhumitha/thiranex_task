@@ -1,0 +1,217 @@
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import LabelEncoder
+
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier
+
+from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    classification_report,
+    roc_curve,
+    auc
+)
+df = pd.read_csv("data.csv")
+
+print("\nFirst 5 Rows")
+print(df.head())
+
+print("\nDataset Shape:", df.shape)
+
+for col in df.columns:
+
+    if df[col].dtype == 'object':
+
+        df[col].fillna(
+            df[col].mode()[0],
+            inplace=True
+        )
+
+    else:
+
+        df[col].fillna(
+            df[col].median(),
+            inplace=True
+        )
+
+df.drop_duplicates(inplace=True)
+label_encoder = LabelEncoder()
+
+for col in df.columns:
+
+    if df[col].dtype == 'object':
+
+        df[col] = label_encoder.fit_transform(df[col])
+
+# Change 'Target' to your target column
+
+target_column = 'Target'
+
+X = df.drop(target_column, axis=1)
+y = df[target_column]
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
+    test_size=0.2,
+    random_state=42
+)
+
+print("\nTraining Samples:", len(X_train))
+print("Testing Samples:", len(X_test))
+
+dt_model = DecisionTreeClassifier(
+    max_depth=5,
+    random_state=42
+)
+
+dt_model.fit(X_train, y_train)
+
+dt_pred = dt_model.predict(X_test)
+
+dt_accuracy = accuracy_score(
+    y_test,
+    dt_pred
+)
+
+print("\nDecision Tree Accuracy:",
+      round(dt_accuracy * 100, 2), "%")
+rf_model = RandomForestClassifier(
+    n_estimators=100,
+    random_state=42
+)
+
+rf_model.fit(X_train, y_train)
+
+rf_pred = rf_model.predict(X_test)
+
+rf_accuracy = accuracy_score(
+    y_test,
+    rf_pred
+)
+
+print("\nRandom Forest Accuracy:",
+      round(rf_accuracy * 100, 2), "%")
+
+print("\nClassification Report")
+print(
+    classification_report(
+        y_test,
+        rf_pred
+    )
+)
+
+cm = confusion_matrix(
+    y_test,
+    rf_pred
+)
+
+plt.figure(figsize=(7,5))
+
+sns.heatmap(
+    cm,
+    annot=True,
+    fmt='d',
+    cmap='Blues'
+)
+
+plt.title("Confusion Matrix")
+plt.xlabel("Predicted")
+plt.ylabel("Actual")
+
+plt.show()
+if len(np.unique(y)) == 2:
+
+    probabilities = rf_model.predict_proba(
+        X_test
+    )[:,1]
+
+    fpr, tpr, thresholds = roc_curve(
+        y_test,
+        probabilities
+    )
+
+    roc_auc = auc(fpr, tpr)
+
+    plt.figure(figsize=(8,6))
+
+    plt.plot(
+        fpr,
+        tpr,
+        label=f"AUC = {roc_auc:.2f}"
+    )
+
+    plt.plot(
+        [0,1],
+        [0,1],
+        linestyle='--'
+    )
+
+    plt.xlabel("False Positive Rate")
+    plt.ylabel("True Positive Rate")
+
+    plt.title("ROC Curve")
+
+    plt.legend()
+
+    plt.show()
+
+importance = pd.DataFrame({
+    'Feature': X.columns,
+    'Importance':
+    rf_model.feature_importances_
+})
+
+importance = importance.sort_values(
+    by='Importance',
+    ascending=False
+)
+
+plt.figure(figsize=(10,6))
+
+sns.barplot(
+    x='Importance',
+    y='Feature',
+    data=importance
+)
+
+plt.title("Feature Importance")
+
+plt.show()
+
+predictions = pd.DataFrame({
+    'Actual': y_test,
+    'Predicted': rf_pred
+})
+
+predictions.to_csv(
+    "predictions.csv",
+    index=False
+)
+
+print("\nPredictions saved successfully")
+print("\n========== MODEL SUMMARY ==========")
+
+print(
+    "Decision Tree Accuracy:",
+    round(dt_accuracy*100,2),
+    "%"
+)
+
+print(
+    "Random Forest Accuracy:",
+    round(rf_accuracy*100,2),
+    "%"
+)
+
+if rf_accuracy > dt_accuracy:
+    print("\nBest Model: Random Forest")
+else:
+    print("\nBest Model: Decision Tree")
+
+print("\nProject Completed Successfully")
